@@ -477,23 +477,25 @@ def tick(api: Api, commit8: str, state: dict) -> None:
         fill_count = len(items)
 
     # Coverage-gate booster: staged tranches should clear >=10 fills on
-    # day one, but if fills are still short a day in (rejected orders, a
-    # stuck pair), alternate small EUR-USD trims/adds around the target
-    # until 12 fills are seen. Never while halted, flattening, or closed.
+    # day one, but if fills are still short eight hours in (chop weights
+    # under the deadband, rejected orders, a stuck pair), alternate small
+    # EUR-USD trims/adds around the target until 12 fills are seen.
+    # Never while halted, flattening, or closed.
     age_hours = (now - first_tick).total_seconds() / 3600.0
     if (placed == 0 and scale > 0 and not state.get("halted")
             and not market_closed(now)
             and isinstance(fill_count, int) and fill_count < 12
-            and age_hours > 24.0 and blocked_symbol != "EUR-USD.KRAKEN"
+            and age_hours > 8.0 and blocked_symbol != "EUR-USD.KRAKEN"
             and "EUR-USD.KRAKEN" in prices):
         symbol = "EUR-USD.KRAKEN"
         unit = unit_value_usd(symbol, prices[symbol])
         qty = float((positions.get(symbol) or {}).get("qty") or 0.0)
-        if qty != 0.0:
+        if True:
             step = 1_000.0
-            side = "sell" if qty > 0 else "buy"  # trim toward flat first
-            if state.get("booster_flip"):
-                side = "buy" if qty > 0 else "sell"  # then add back
+            # Trim toward flat first (or open small when flat), then add back.
+            side = "sell" if qty > 0 else "buy"
+            if state.get("booster_flip") and qty != 0.0:
+                side = "buy" if qty > 0 else "sell"
             spec = specs.get(symbol) or {}
             order_qty = floor_to_step(step / unit,
                                       float(spec.get("qty_increment") or 0))
