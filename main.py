@@ -33,6 +33,9 @@ def publish(raw, out_dir):
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(raw)
+        # mkstemp makes the file 0600; the grader reads outputs as
+        # another user, so publish it world-readable.
+        os.chmod(tmp_path, 0o644)
         os.replace(tmp_path, os.path.join(out_dir, "PREDICTED.json"))
     except BaseException:
         if os.path.exists(tmp_path):
